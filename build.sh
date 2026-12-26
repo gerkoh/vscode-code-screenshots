@@ -48,6 +48,7 @@ cat > "$tmp/[Content_Types].xml" <<'XML'
   <Default Extension=".txt" ContentType="text/plain"/>
   <Default Extension=".js" ContentType="application/javascript"/>
   <Default Extension=".css" ContentType="text/css"/>
+  <Default Extension=".svg" ContentType="image/svg+xml"/>
   <Default Extension=".vsixmanifest" ContentType="text/xml"/>
 </Types>
 XML

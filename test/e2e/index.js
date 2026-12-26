@@ -62,6 +62,7 @@ exports.run = async () => {
     fs.writeFileSync(process.env.E2E_PNG, Buffer.from(shot.data, "base64"));
     res.first = shot.info;
     res.firstWhy = api.firstWhy();
+    checks.titleIsParentAndFile = shot.info.title === "ws/sample.js";
     checks.colours = shot.info.ok && shot.info.mode === "html" && shot.info.lines === 7 && shot.info.colors >= 3;
     checks.clipboardPutBack = !!(await clipboardBack());
 

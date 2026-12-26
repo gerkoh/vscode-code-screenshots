@@ -2,7 +2,7 @@
 	"name": "code-screenshots",
 	"displayName": "Code Screenshots (local)",
 	"description": "Turn the selected code into an image. No dependencies, no network.",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"publisher": "local",
 	"license": "MIT",
 	"repository": {
@@ -44,6 +44,18 @@
 					"type": "boolean",
 					"default": true,
 					"description": "While the panel is showing, redraw when you select something else. Each redraw borrows the clipboard for a moment."
+				},
+				"codeScreenshots.title": {
+					"type": "string",
+					"enum": ["none", "file", "parent", "relative"],
+					"enumDescriptions": [
+						"No title",
+						"The file name: extension.js",
+						"The folder it is in, then the file: src/extension.js",
+						"The path from the workspace folder: packages/app/src/extension.js"
+					],
+					"default": "parent",
+					"description": "What to write in the image's title bar. The full path is never shown."
 				},
 				"codeScreenshots.backgroundColor": {
 					"type": "string",

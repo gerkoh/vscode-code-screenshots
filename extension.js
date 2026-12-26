@@ -50,6 +50,18 @@ function html(webview, media) {
 </html>`;
 }
 
+// What to write in the image's title bar. Never the full path, which would show your home folder.
+function titleFor(document, mode) {
+  if (mode === "none") return "";
+  const parts = document.uri.path.split("/").filter(Boolean);
+  if (document.isUntitled || mode === "file") return parts.slice(-1).join("");
+  if (mode === "relative") {
+    const relative = vscode.workspace.asRelativePath(document.uri, false).replace(/\\/g, "/");
+    if (!path.isAbsolute(relative) && !/^[a-z]+:/i.test(relative)) return relative; // else: outside the workspace
+  }
+  return parts.slice(-2).join("/"); // "parent": the folder it is in, then the file
+}
+
 // The webview's base64 image as bytes, or null unless it is a PNG of a sane size.
 function decodePng(data) {
   if (typeof data !== "string" || data.length > MAX_PNG * 1.4) return null;
@@ -81,10 +93,11 @@ async function showPanel(context, live) {
     const media = vscode.Uri.joinPath(context.extensionUri, "media");
     ready = false;
     panel = vscode.window.createWebviewPanel(
-      "codeScreenshots", "📸 Code Screenshot",
+      "codeScreenshots", "Code Screenshot",
       { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
       // kept alive in a background tab, so the image is still there when you come back
       { enableScripts: true, localResourceRoots: [media], retainContextWhenHidden: true });
+    panel.iconPath = { light: vscode.Uri.joinPath(media, "camera-light.svg"), dark: vscode.Uri.joinPath(media, "camera-dark.svg") };
     panel.onDidDispose(() => { panel = undefined; ready = false; });
     panel.webview.onDidReceiveMessage((msg) => {
       if (!msg || typeof msg.type !== "string") return;
@@ -127,6 +140,7 @@ async function snap(context, live = false) {
       startLine: settings.get("realLineNumbers", false) === true ? editor.selection.start.line + 1 : 1,
       tabSize: Number(editor.options.tabSize) || 4,
       ligatures: ligatures !== false,
+      title: titleFor(editor.document, String(settings.get("title", "parent"))),
     };
 
     // VS Code has no API for token colours, so borrow the clipboard and put its text back after.

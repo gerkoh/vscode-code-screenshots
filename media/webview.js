@@ -127,8 +127,12 @@
       }
       textW = Math.max(textW, w);
     }
-    const nav = cfg.showWindowControls ? NAV_H : 0;
-    const winW = Math.ceil(Math.max(gutter + textW, 120)) + 2 * WINDOW_PAD;
+    const nav = cfg.showWindowControls || cfg.title ? NAV_H : 0;
+    // the title sits in the middle of the bar, so leave room for the dots on both sides of it
+    const dotsW = cfg.showWindowControls ? 3 * DOT + 2 * 8 + 16 : 0;
+    ctx.font = font({});
+    const titleW = cfg.title ? ctx.measureText(cfg.title).width + 2 * dotsW : 0;
+    const winW = Math.ceil(Math.max(gutter + textW, titleW, 120)) + 2 * WINDOW_PAD;
     const winH = Math.ceil(nav + lines.length * lineH) + 2 * WINDOW_PAD;
     const pad = cfg.padding;
     const w = winW + 2 * pad;
@@ -171,6 +175,13 @@
       });
     }
     ctx.textBaseline = "middle";
+    if (cfg.title) {
+      ctx.font = font({});
+      ctx.fillStyle = gutterColor;
+      ctx.textAlign = "center";
+      ctx.fillText(cfg.title, pad + winW / 2, y0 + DOT / 2);
+      ctx.textAlign = "left";
+    }
     lines.forEach((line, i) => {
       const y = y0 + nav + i * lineH + lineH / 2;
       if (gutter) {
@@ -200,7 +211,7 @@
     const ok = draw(parsed ? parsed.base : {}, lines, cfg);
     const colors = new Set();
     for (const line of lines) for (const run of line) if (run.color) colors.add(run.color);
-    info = { ok, why, count: ++count, mode: parsed ? "html" : "plain", lines: lines.length, colors: colors.size, width: canvas.width, height: canvas.height };
+    info = { ok, why, title: cfg.title, count: ++count, mode: parsed ? "html" : "plain", lines: lines.length, colors: colors.size, width: canvas.width, height: canvas.height };
     copyBtn.disabled = saveBtn.disabled = !ok;
     setStatus(!ok ? "The selection is too large to draw."
       : parsed ? "" : "Syntax colours weren't available, so this is plain text.");
@@ -237,6 +248,7 @@
           startLine: clamp(Math.floor(Number(c.startLine)) || 1, 1, 1e7),
           tabSize: clamp(Math.floor(Number(c.tabSize)) || 4, 1, 16),
           ligatures: c.ligatures === true,
+          title: String(c.title || "").slice(0, 200),
         },
       };
       clearTimeout(timer);
