@@ -211,7 +211,7 @@
     const ok = draw(parsed ? parsed.base : {}, lines, cfg);
     const colors = new Set();
     for (const line of lines) for (const run of line) if (run.color) colors.add(run.color);
-    info = { ok, why, title: cfg.title, count: ++count, mode: parsed ? "html" : "plain", lines: lines.length, colors: colors.size, width: canvas.width, height: canvas.height };
+    info = { ok, why, title: cfg.title, startLine: cfg.startLine, count: ++count, mode: parsed ? "html" : "plain", lines: lines.length, colors: colors.size, width: canvas.width, height: canvas.height };
     copyBtn.disabled = saveBtn.disabled = !ok;
     setStatus(!ok ? "The selection is too large to draw."
       : parsed ? "" : "Syntax colours weren't available, so this is plain text.");

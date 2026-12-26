@@ -9,11 +9,11 @@ set -euo pipefail
 app="${VSCODE_APP:-/Applications/Visual Studio Code.app}"
 here="$(cd "$(dirname "$0")/.." && pwd)"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/ext" "$tmp/ws" "$tmp/ud/User" "$tmp/steps"
+mkdir -p "$tmp/ext" "$tmp/ws/src/app" "$tmp/ud/User" "$tmp/steps"
 echo '[{"key":"f8","command":"codeScreenshots.snap","when":"editorTextFocus"}]' > "$tmp/ud/User/keybindings.json"
 [[ -n "${E2E_SETTINGS:-}" ]] && echo "$E2E_SETTINGS" > "$tmp/ud/User/settings.json"
 for e in ${E2E_EXTENSIONS:-}; do ln -s "$e" "$tmp/ext/"; done
-cat > "$tmp/ws/sample.js" <<'JS'
+cat > "$tmp/ws/src/app/sample.js" <<'JS'
 // sample for the end-to-end test
 function greet(names) {
 	const out = [];

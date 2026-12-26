@@ -26,11 +26,11 @@ if VS Code lives elsewhere.
 | Setting | Default | What it does |
 |---|---|---|
 | `codeScreenshots.followSelection` | `true` | Redraw when you select something else while the panel is showing |
-| `codeScreenshots.title` | `parent` | Title bar text: `none`, `file` (`a.js`), `parent` (`src/a.js`) or `relative` (path from the workspace folder) |
+| `codeScreenshots.title` | `relative` | Title bar text: `relative` (path from the folder you have open, `app/src/a.js`), `parent` (`src/a.js`), `file` (`a.js`) or `none` |
 | `codeScreenshots.backgroundColor` | `#abb8c3` | Colour around the code window, or `transparent` |
 | `codeScreenshots.padding` | `48` | Space around the code window, in pixels |
 | `codeScreenshots.showLineNumbers` | `true` | Show line numbers |
-| `codeScreenshots.realLineNumbers` | `false` | Number lines as in the file instead of from 1 |
+| `codeScreenshots.realLineNumbers` | `true` | Number lines as in the file; turn off to number them from 1 |
 | `codeScreenshots.showWindowControls` | `true` | Show the three macOS-style dots |
 
 Font, size, line height and ligatures follow your editor settings.

@@ -59,7 +59,7 @@ function titleFor(document, mode) {
     const relative = vscode.workspace.asRelativePath(document.uri, false).replace(/\\/g, "/");
     if (!path.isAbsolute(relative) && !/^[a-z]+:/i.test(relative)) return relative; // else: outside the workspace
   }
-  return parts.slice(-2).join("/"); // "parent": the folder it is in, then the file
+  return parts.slice(-2).join("/"); // "parent", or a file outside the workspace: its folder, then the file
 }
 
 // The webview's base64 image as bytes, or null unless it is a PNG of a sane size.
@@ -137,10 +137,10 @@ async function snap(context, live = false) {
       padding: Number(settings.get("padding", 48)),
       showLineNumbers: settings.get("showLineNumbers", true) === true,
       showWindowControls: settings.get("showWindowControls", true) === true,
-      startLine: settings.get("realLineNumbers", false) === true ? editor.selection.start.line + 1 : 1,
+      startLine: settings.get("realLineNumbers", true) === true ? editor.selection.start.line + 1 : 1,
       tabSize: Number(editor.options.tabSize) || 4,
       ligatures: ligatures !== false,
-      title: titleFor(editor.document, String(settings.get("title", "parent"))),
+      title: titleFor(editor.document, String(settings.get("title", "relative"))),
     };
 
     // VS Code has no API for token colours, so borrow the clipboard and put its text back after.

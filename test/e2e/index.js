@@ -33,7 +33,7 @@ exports.run = async () => {
   const yours = await vscode.env.clipboard.readText();
   try {
     const file = (name) => vscode.Uri.file(path.join(process.env.E2E_WS, name));
-    const code = await vscode.workspace.openTextDocument(file("sample.js"));
+    const code = await vscode.workspace.openTextDocument(file("src/app/sample.js"));
     const notes = await vscode.workspace.openTextDocument(file("notes.txt"));
     const editor = await vscode.window.showTextDocument(code, vscode.ViewColumn.One);
     await sleep(1500); // let the grammar load
@@ -62,7 +62,8 @@ exports.run = async () => {
     fs.writeFileSync(process.env.E2E_PNG, Buffer.from(shot.data, "base64"));
     res.first = shot.info;
     res.firstWhy = api.firstWhy();
-    checks.titleIsParentAndFile = shot.info.title === "ws/sample.js";
+    checks.titleIsPathFromWorkspaceFolder = shot.info.title === "src/app/sample.js";
+    checks.numbersLinesAsInTheFile = shot.info.startLine === 2;
     checks.colours = shot.info.ok && shot.info.mode === "html" && shot.info.lines === 7 && shot.info.colors >= 3;
     checks.clipboardPutBack = !!(await clipboardBack());
 

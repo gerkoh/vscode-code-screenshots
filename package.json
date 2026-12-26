@@ -2,7 +2,7 @@
 	"name": "code-screenshots",
 	"displayName": "Code Screenshots (local)",
 	"description": "Turn the selected code into an image. No dependencies, no network.",
-	"version": "0.4.0",
+	"version": "0.4.1",
 	"publisher": "local",
 	"license": "MIT",
 	"repository": {
@@ -52,9 +52,9 @@
 						"No title",
 						"The file name: extension.js",
 						"The folder it is in, then the file: src/extension.js",
-						"The path from the workspace folder: packages/app/src/extension.js"
+						"The path from the folder you have open: packages/app/src/extension.js. A file outside it is shown as its folder, then the file."
 					],
-					"default": "parent",
+					"default": "relative",
 					"description": "What to write in the image's title bar. The full path is never shown."
 				},
 				"codeScreenshots.backgroundColor": {
@@ -76,8 +76,8 @@
 				},
 				"codeScreenshots.realLineNumbers": {
 					"type": "boolean",
-					"default": false,
-					"description": "Number lines as in the file instead of from 1."
+					"default": true,
+					"description": "Number lines as in the file. Turn off to number them from 1."
 				},
 				"codeScreenshots.showWindowControls": {
 					"type": "boolean",
