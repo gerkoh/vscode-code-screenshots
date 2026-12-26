@@ -109,15 +109,20 @@ async function snap(context) {
 
   // VS Code has no API for token colours, so borrow the clipboard and put its text back after.
   const before = await vscode.env.clipboard.readText();
-  await vscode.commands.executeCommand("editor.action.clipboardCopyWithSyntaxHighlightingAction");
+  // Now and then the copy arrives without colours, so try once more before settling for plain text.
+  const tries = editor.document.languageId === "plaintext" ? 1 : 2;
   try {
-    if (!(await showPanel(context))) {
-      vscode.window.showErrorMessage("Code Screenshots: the preview did not load.");
-      return;
+    for (let i = 0; i < tries; i++) {
+      await vscode.commands.executeCommand("editor.action.clipboardCopyWithSyntaxHighlightingAction");
+      if (!(await showPanel(context))) {
+        vscode.window.showErrorMessage("Code Screenshots: the preview did not load.");
+        return;
+      }
+      const rendered = waitFor("rendered", 3000);
+      panel.webview.postMessage({ type: "render", text, cfg, html: testHtml });
+      const reply = await rendered;
+      if (!reply || !reply.info || reply.info.mode === "html") break;
     }
-    const rendered = waitFor("rendered", 3000);
-    panel.webview.postMessage({ type: "render", text, cfg, html: testHtml });
-    await rendered;
   } finally {
     await vscode.env.clipboard.writeText(before);
   }
