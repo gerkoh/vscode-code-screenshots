@@ -12,8 +12,10 @@ const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 let panel;
 let ready = false;
+let busy = false;
+let snapsRun = 0;
+let firstWhy = ""; // test/e2e only: why the first try of a snap had no colours
 let lastSaveUri;
-let testHtml; // test/e2e only: HTML to draw instead of reading the clipboard
 const waiters = new Map();
 
 // Resolves with the next message of this type from the webview, or null after `ms`.
@@ -39,40 +41,49 @@ function html(webview, media) {
 <div id="bar">
   <button id="copy" disabled>Copy image</button>
   <button id="save" disabled>Save…</button>
-  <span id="status"></span>
+  <span id="status" role="status" aria-live="polite"></span>
 </div>
-<div id="scroll"><canvas id="shot" width="1" height="1"></canvas></div>
+<div id="scroll"><canvas id="shot" width="1" height="1" role="img" aria-label="Code screenshot"></canvas></div>
 <script src="${uri("webview.js")}"></script>
 </body>
 </html>`;
 }
 
-async function save(data) {
-  if (typeof data !== "string" || data.length > MAX_PNG * 1.4) return;
+// The webview's base64 image as bytes, or null unless it is a PNG of a sane size.
+function decodePng(data) {
+  if (typeof data !== "string" || data.length > MAX_PNG * 1.4) return null;
   const png = Buffer.from(data, "base64");
-  if (png.length > MAX_PNG || !png.subarray(0, 8).equals(PNG_MAGIC)) return;
+  return png.length <= MAX_PNG && png.subarray(0, 8).equals(PNG_MAGIC) ? png : null;
+}
+
+async function save(data) {
+  const png = decodePng(data);
+  if (!png) return;
   const uri = await vscode.window.showSaveDialog({
     filters: { Images: ["png"] },
     defaultUri: lastSaveUri || vscode.Uri.file(path.join(os.homedir(), "Desktop", "code.png")),
   });
   if (!uri) return;
-  lastSaveUri = uri;
-  await vscode.workspace.fs.writeFile(uri, png);
+  try {
+    await vscode.workspace.fs.writeFile(uri, png);
+    lastSaveUri = uri;
+  } catch (err) {
+    vscode.window.showErrorMessage(`Code Screenshots: couldn't save the image. ${err.message || err}`);
+  }
 }
 
 async function showPanel(context) {
   if (panel) {
-    panel.reveal(vscode.ViewColumn.Beside, true);
+    panel.reveal(panel.viewColumn, true); // where it already is, not a new column
   } else {
     const media = vscode.Uri.joinPath(context.extensionUri, "media");
     ready = false;
     panel = vscode.window.createWebviewPanel(
       "codeScreenshots", "📸 Code Screenshot",
       { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
-      { enableScripts: true, localResourceRoots: [media] });
+      // kept alive in a background tab, so the image is still there when you come back
+      { enableScripts: true, localResourceRoots: [media], retainContextWhenHidden: true });
     panel.onDidDispose(() => { panel = undefined; ready = false; });
-    // a hidden webview is unloaded; it says "ready" again when it comes back
-    panel.onDidChangeViewState(() => { if (panel && !panel.visible) ready = false; });
     panel.webview.onDidReceiveMessage((msg) => {
       if (!msg || typeof msg.type !== "string") return;
       if (msg.type === "ready") ready = true;
@@ -83,7 +94,7 @@ async function showPanel(context) {
     panel.webview.html = html(panel.webview, media);
   }
   if (!ready) await waitFor("ready", 5000);
-  return ready;
+  return ready && !!panel;
 }
 
 async function snap(context) {
@@ -97,42 +108,61 @@ async function snap(context) {
     vscode.window.showWarningMessage("Code Screenshots: the selection is too long to snap.");
     return;
   }
-  const settings = vscode.workspace.getConfiguration("codeScreenshots", editor.document.uri);
-  const cfg = {
-    backgroundColor: String(settings.get("backgroundColor", "#abb8c3")),
-    padding: Number(settings.get("padding", 48)),
-    showLineNumbers: settings.get("showLineNumbers", true) === true,
-    showWindowControls: settings.get("showWindowControls", true) === true,
-    startLine: settings.get("realLineNumbers", false) === true ? editor.selection.start.line + 1 : 1,
-    tabSize: Number(editor.options.tabSize) || 4,
-  };
-
-  // VS Code has no API for token colours, so borrow the clipboard and put its text back after.
-  const before = await vscode.env.clipboard.readText();
-  // Now and then the copy arrives without colours, so try once more before settling for plain text.
-  const tries = editor.document.languageId === "plaintext" ? 1 : 2;
+  if (busy) return; // a second snap would save the first one's copy as "your clipboard"
+  busy = true;
+  snapsRun++;
   try {
-    for (let i = 0; i < tries; i++) {
-      await vscode.commands.executeCommand("editor.action.clipboardCopyWithSyntaxHighlightingAction");
-      if (!(await showPanel(context))) {
-        vscode.window.showErrorMessage("Code Screenshots: the preview did not load.");
-        return;
+    const settings = vscode.workspace.getConfiguration("codeScreenshots", editor.document.uri);
+    const ligatures = vscode.workspace.getConfiguration("editor", editor.document.uri).get("fontLigatures", false);
+    const cfg = {
+      backgroundColor: String(settings.get("backgroundColor", "#abb8c3")),
+      padding: Number(settings.get("padding", 48)),
+      showLineNumbers: settings.get("showLineNumbers", true) === true,
+      showWindowControls: settings.get("showWindowControls", true) === true,
+      startLine: settings.get("realLineNumbers", false) === true ? editor.selection.start.line + 1 : 1,
+      tabSize: Number(editor.options.tabSize) || 4,
+      ligatures: ligatures !== false,
+    };
+
+    // VS Code has no API for token colours, so borrow the clipboard and put its text back after.
+    const before = await vscode.env.clipboard.readText();
+    try {
+      // Now and then the copy arrives without colours, so try once more before settling for plain
+      // text. Plain-text files and multiple selections never have colours.
+      const tries = editor.document.languageId === "plaintext" || editor.selections.length > 1 ? 1 : 2;
+      for (let i = 0; i < tries; i++) {
+        // the copy acts on whichever input has the keyboard, which may be a chat or search box
+        await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");
+        await vscode.commands.executeCommand("editor.action.clipboardCopyWithSyntaxHighlightingAction");
+        if (!(await showPanel(context))) {
+          vscode.window.showErrorMessage("Code Screenshots: the preview did not load.");
+          return;
+        }
+        const rendered = waitFor("rendered", 3000);
+        panel.webview.postMessage({ type: "render", text, cfg });
+        const reply = await rendered;
+        if (!reply || !reply.info || reply.info.mode === "html") break;
+        firstWhy = firstWhy || reply.info.why;
       }
-      const rendered = waitFor("rendered", 3000);
-      panel.webview.postMessage({ type: "render", text, cfg, html: testHtml });
-      const reply = await rendered;
-      if (!reply || !reply.info || reply.info.mode === "html") break;
+    } finally {
+      await vscode.env.clipboard.writeText(before);
     }
   } finally {
-    await vscode.env.clipboard.writeText(before);
+    busy = false;
   }
 }
 
 function activate(context) {
-  context.subscriptions.push(vscode.commands.registerCommand("codeScreenshots.snap", () => snap(context)));
-  // used by test/e2e only: the PNG currently shown, as base64, plus what was drawn
+  context.subscriptions.push(
+    vscode.commands.registerCommand("codeScreenshots.snap", () => snap(context)),
+    { dispose: () => { if (panel) panel.dispose(); } });
+  if (context.extensionMode !== vscode.ExtensionMode.Test) return undefined;
+  // test/e2e only: the PNG currently shown (base64) with what was drawn, and the save check
   return {
-    useHtml: (html) => { testHtml = html; },
+    decodePng,
+    snapsRun: () => snapsRun,
+    busy: () => busy,
+    firstWhy: () => firstWhy,
     capture: async () => {
       if (!panel || !ready) return null;
       const reply = waitFor("captured", 5000);

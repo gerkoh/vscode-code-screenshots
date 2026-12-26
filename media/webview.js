@@ -19,6 +19,7 @@
   let job = null; // { text, cfg } while waiting for the paste
   let timer = null;
   let info = null;
+  let count = 0; // renders so far
 
   const css = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
   const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -110,6 +111,8 @@
     const gutterColor = css("--vscode-editorLineNumber-foreground") || "#858585";
     const font = (run) => `${run.italic ? "italic " : ""}${run.bold ? "bold " : ""}${size}px ${family}`;
     const ctx = canvas.getContext("2d");
+    const rendering = cfg.ligatures ? "auto" : "optimizeSpeed"; // optimizeSpeed: no ligatures
+    ctx.textRendering = rendering;
 
     const lastNumber = cfg.startLine + lines.length - 1;
     ctx.font = font({});
@@ -138,6 +141,7 @@
     canvas.height = h * scale;
     canvas.style.width = w + "px";
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.textRendering = rendering;
 
     ctx.fillStyle = "rgba(0, 0, 0, 0)";
     ctx.fillStyle = cfg.backgroundColor; // an invalid colour is ignored, leaving it transparent
@@ -196,7 +200,7 @@
     const ok = draw(parsed ? parsed.base : {}, lines, cfg);
     const colors = new Set();
     for (const line of lines) for (const run of line) if (run.color) colors.add(run.color);
-    info = { ok, why, mode: parsed ? "html" : "plain", lines: lines.length, colors: colors.size, width: canvas.width, height: canvas.height };
+    info = { ok, why, count: ++count, mode: parsed ? "html" : "plain", lines: lines.length, colors: colors.size, width: canvas.width, height: canvas.height };
     copyBtn.disabled = saveBtn.disabled = !ok;
     setStatus(!ok ? "The selection is too large to draw."
       : parsed ? "" : "Syntax colours weren't available, so this is plain text.");
@@ -204,16 +208,18 @@
   }
 
   // Use the colours only if the HTML really holds the selection.
-  function useHtml(html, types) {
+  function useHtml(html, text, types) {
     const parsed = parseHtml(html);
     const same = parsed && squash(parsed.lines.map((l) => l.map((r) => r.text).join("")).join("")) === squash(job.text);
-    finish(same ? parsed : null, same ? "" : parsed ? "the clipboard held something else" : "no HTML on the clipboard (" + types + ")");
+    finish(same ? parsed : null, same ? "" : parsed ? "the clipboard held other HTML"
+      : "no HTML on the clipboard; its text " + (squash(text) === squash(job.text) ? "was" : "was not") + " the selection (" + types + ")");
   }
 
   document.addEventListener("paste", (event) => {
     if (!job) return; // only the paste this script asked for
     event.preventDefault();
-    useHtml(event.clipboardData.getData("text/html"), Array.from(event.clipboardData.types).join(", "));
+    useHtml(event.clipboardData.getData("text/html"), event.clipboardData.getData("text/plain"),
+      Array.from(event.clipboardData.types).join(", "));
   });
 
   window.addEventListener("message", ({ data }) => {
@@ -229,14 +235,14 @@
           showWindowControls: c.showWindowControls === true,
           startLine: clamp(Math.floor(Number(c.startLine)) || 1, 1, 1e7),
           tabSize: clamp(Math.floor(Number(c.tabSize)) || 4, 1, 16),
+          ligatures: c.ligatures === true,
         },
       };
       clearTimeout(timer);
-      if (typeof data.html === "string") { useHtml(data.html, "given"); return; } // test/e2e only
       timer = setTimeout(() => { if (job) finish(null, "the paste did not arrive"); }, 600);
       document.execCommand("paste");
     } else if (data.type === "capture") {
-      vscode.postMessage({ type: "captured", info, data: canvas.toDataURL("image/png").split(",")[1] });
+      vscode.postMessage({ type: "captured", info, status: statusEl.textContent, data: canvas.toDataURL("image/png").split(",")[1] });
     }
   });
 

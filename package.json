@@ -2,7 +2,7 @@
 	"name": "code-screenshots",
 	"displayName": "Code Screenshots (local)",
 	"description": "Turn the selected code into an image. No dependencies, no network.",
-	"version": "0.1.1",
+	"version": "0.2.0",
 	"publisher": "local",
 	"license": "MIT",
 	"repository": {
@@ -16,6 +16,12 @@
 		"Other"
 	],
 	"main": "./extension.js",
+	"capabilities": {
+		"untrustedWorkspaces": {
+			"supported": true
+		},
+		"virtualWorkspaces": true
+	},
 	"contributes": {
 		"commands": [
 			{
