@@ -1,0 +1,67 @@
+{
+	"name": "code-screenshots",
+	"displayName": "Code Screenshots (local)",
+	"description": "Turn the selected code into an image. No dependencies, no network.",
+	"version": "0.1.0",
+	"publisher": "local",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/gerkoh/vscode-code-screenshots"
+	},
+	"engines": {
+		"vscode": "^1.75.0"
+	},
+	"categories": [
+		"Other"
+	],
+	"main": "./extension.js",
+	"contributes": {
+		"commands": [
+			{
+				"command": "codeScreenshots.snap",
+				"title": "Code Screenshots: Snap Selection"
+			}
+		],
+		"menus": {
+			"editor/context": [
+				{
+					"command": "codeScreenshots.snap",
+					"when": "editorHasSelection"
+				}
+			]
+		},
+		"configuration": {
+			"title": "Code Screenshots",
+			"properties": {
+				"codeScreenshots.backgroundColor": {
+					"type": "string",
+					"default": "#abb8c3",
+					"description": "Colour around the code window. Any CSS colour, or \"transparent\"."
+				},
+				"codeScreenshots.padding": {
+					"type": "number",
+					"default": 48,
+					"minimum": 0,
+					"maximum": 200,
+					"description": "Space around the code window, in pixels."
+				},
+				"codeScreenshots.showLineNumbers": {
+					"type": "boolean",
+					"default": true,
+					"description": "Show line numbers."
+				},
+				"codeScreenshots.realLineNumbers": {
+					"type": "boolean",
+					"default": false,
+					"description": "Number lines as in the file instead of from 1."
+				},
+				"codeScreenshots.showWindowControls": {
+					"type": "boolean",
+					"default": true,
+					"description": "Show the three macOS-style dots."
+				}
+			}
+		}
+	}
+}
