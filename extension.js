@@ -67,7 +67,7 @@ async function showPanel(context) {
     const media = vscode.Uri.joinPath(context.extensionUri, "media");
     ready = false;
     panel = vscode.window.createWebviewPanel(
-      "codeScreenshots", "Code Screenshot",
+      "codeScreenshots", "📸 Code Screenshot",
       { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
       { enableScripts: true, localResourceRoots: [media] });
     panel.onDidDispose(() => { panel = undefined; ready = false; });

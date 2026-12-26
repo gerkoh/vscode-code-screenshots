@@ -2,7 +2,7 @@
 	"name": "code-screenshots",
 	"displayName": "Code Screenshots (local)",
 	"description": "Turn the selected code into an image. No dependencies, no network.",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"publisher": "local",
 	"license": "MIT",
 	"repository": {
@@ -20,7 +20,7 @@
 		"commands": [
 			{
 				"command": "codeScreenshots.snap",
-				"title": "Code Screenshots: Snap Selection"
+				"title": "📸 Code Screenshots: Snap Selection"
 			}
 		],
 		"menus": {

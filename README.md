@@ -3,7 +3,7 @@
 A small VS Code extension that turns the selected code into an image, with your theme's colours.
 
 - **No dependencies and no network.** It is about 400 lines you can read in one sitting.
-- **Use it:** select code, then run **Code Screenshots: Snap Selection** (also in the editor's
+- **Use it:** select code, then run **📸 Code Screenshots: Snap Selection** (also in the editor's
   right-click menu). A panel opens with **Copy image** and **Save…**.
 - **Clipboard:** it briefly copies the selection to read its colours, then puts your clipboard's
   text back. An image or file on the clipboard is not restored.
