@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Package a .vsix (no vsce/npm needed) and install it.
-#   ./build.sh            build + install into the default profile
+#   ./build.sh            build + install into every VS Code profile
 #   ./build.sh --no-install
-# Needs: zip and VS Code's `code` CLI. Run ./test/e2e.sh first to check it end to end.
+# Needs: zip and VS Code's `code` CLI (python3 to find the other profiles). Run ./test/e2e.sh
+# first to check it end to end.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -56,5 +57,14 @@ echo "built $out"
 
 [[ "${1:-}" == "--no-install" ]] && exit 0
 [[ -n "$code_cli" ]] || { echo "VS Code CLI not found; set CODE=/path/to/code or install $out manually" >&2; exit 1; }
-"$code_cli" --install-extension "$PWD/$out" --force 2>&1 | grep -v -e DEP0169 -e trace-deprecation
+install() { "$code_cli" "$@" --install-extension "$PWD/$out" --force </dev/null 2>&1 | grep -v -e DEP0169 -e trace-deprecation -e '^Installing' || true; }
+install
+# every other profile keeps its own list of extensions, unless it shares the default one
+storage="$HOME/Library/Application Support/Code/User/globalStorage/storage.json"
+if [[ -f "$storage" ]] && command -v python3 >/dev/null 2>&1; then
+  python3 -c 'import json, sys
+for p in json.load(open(sys.argv[1])).get("userDataProfiles", []):
+    if not p.get("useDefaultFlags", {}).get("extensions"): print(p["name"])' "$storage" |
+  while IFS= read -r profile; do printf '%s: ' "$profile"; install --profile "$profile"; done
+fi
 echo 'Now run "Developer: Reload Window" in VS Code.'
