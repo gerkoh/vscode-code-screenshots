@@ -57,6 +57,17 @@ async function palette(name) {
   await press({ key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 36 });
 }
 
+// Extends the selection downwards the way a person does: Shift+Down.
+async function shiftDown(times) {
+  const p = await workbench();
+  const down = { key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40, nativeVirtualKeyCode: 125, modifiers: 8 };
+  for (let i = 0; i < times; i++) {
+    await p.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...down });
+    await p.send("Input.dispatchKeyEvent", { type: "keyUp", ...down });
+    await sleep(40);
+  }
+}
+
 // Clicks an element inside the visible webview, at its real position in the window.
 async function click(selector) {
   const p = await workbench();
@@ -96,6 +107,7 @@ for (let n = 1; !fs.existsSync(`${dir}/done`); ) {
     else if (action === "key") await key();
     else if (action.startsWith("click ")) await click(action.slice(6));
     else if (action.startsWith("palette ")) await palette(action.slice(8));
+    else if (action.startsWith("shift-down ")) await shiftDown(Number(action.slice(11)));
     else throw new Error("unknown action");
   } catch (err) {
     result = String(err.message || err);

@@ -218,6 +218,7 @@
   document.addEventListener("paste", (event) => {
     if (!job) return; // only the paste this script asked for
     event.preventDefault();
+    vscode.postMessage({ type: "pasted" }); // the clipboard can go back to what it held
     useHtml(event.clipboardData.getData("text/html"), event.clipboardData.getData("text/plain"),
       Array.from(event.clipboardData.types).join(", "));
   });
@@ -239,7 +240,11 @@
         },
       };
       clearTimeout(timer);
-      timer = setTimeout(() => { if (job) finish(null, "the paste did not arrive"); }, 600);
+      timer = setTimeout(() => {
+        if (!job) return;
+        vscode.postMessage({ type: "pasted" });
+        finish(null, "the paste did not arrive");
+      }, 600);
       document.execCommand("paste");
     } else if (data.type === "capture") {
       vscode.postMessage({ type: "captured", info, status: statusEl.textContent, data: canvas.toDataURL("image/png").split(",")[1] });

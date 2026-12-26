@@ -2,7 +2,7 @@
 	"name": "code-screenshots",
 	"displayName": "Code Screenshots (local)",
 	"description": "Turn the selected code into an image. No dependencies, no network.",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"publisher": "local",
 	"license": "MIT",
 	"repository": {
@@ -40,6 +40,11 @@
 		"configuration": {
 			"title": "Code Screenshots",
 			"properties": {
+				"codeScreenshots.followSelection": {
+					"type": "boolean",
+					"default": true,
+					"description": "While the panel is showing, redraw when you select something else. Each redraw borrows the clipboard for a moment."
+				},
 				"codeScreenshots.backgroundColor": {
 					"type": "string",
 					"default": "#abb8c3",

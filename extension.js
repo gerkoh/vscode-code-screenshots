@@ -14,7 +14,8 @@ let panel;
 let ready = false;
 let busy = false;
 let snapsRun = 0;
-let firstWhy = ""; // test/e2e only: why the first try of a snap had no colours
+let firstWhy = ""; // test/e2e only: why the first try of the last snap had no colours
+let borrowedMs = 0; // test/e2e only: from reading the clipboard to putting it back, last snap
 let lastSaveUri;
 const waiters = new Map();
 
@@ -72,7 +73,8 @@ async function save(data) {
   }
 }
 
-async function showPanel(context) {
+async function showPanel(context, live) {
+  if (live) return !!panel && panel.visible && ready; // following a selection never opens or moves it
   if (panel) {
     panel.reveal(panel.viewColumn, true); // where it already is, not a new column
   } else {
@@ -97,20 +99,23 @@ async function showPanel(context) {
   return ready && !!panel;
 }
 
-async function snap(context) {
+// live: redrawing for a new selection while the panel is showing, so it stays quiet and in place
+async function snap(context, live = false) {
   const editor = vscode.window.activeTextEditor;
   if (!editor || editor.selection.isEmpty) {
-    vscode.window.showInformationMessage("Code Screenshots: select some code first.");
+    if (!live) vscode.window.showInformationMessage("Code Screenshots: select some code first.");
     return;
   }
   const text = editor.document.getText(editor.selection);
   if (text.length > MAX_TEXT) {
-    vscode.window.showWarningMessage("Code Screenshots: the selection is too long to snap.");
+    if (!live) vscode.window.showWarningMessage("Code Screenshots: the selection is too long to snap.");
     return;
   }
+  if (live && !(await showPanel(context, true))) return;
   if (busy) return; // a second snap would save the first one's copy as "your clipboard"
   busy = true;
   snapsRun++;
+  firstWhy = "";
   try {
     const settings = vscode.workspace.getConfiguration("codeScreenshots", editor.document.uri);
     const ligatures = vscode.workspace.getConfiguration("editor", editor.document.uri).get("fontLigatures", false);
@@ -125,27 +130,40 @@ async function snap(context) {
     };
 
     // VS Code has no API for token colours, so borrow the clipboard and put its text back after.
+    const started = Date.now();
     const before = await vscode.env.clipboard.readText();
+    let borrowed = false;
+    const giveBack = async () => {
+      if (!borrowed) return;
+      borrowed = false;
+      await vscode.env.clipboard.writeText(before);
+      borrowedMs = Date.now() - started;
+    };
     try {
       // Now and then the copy arrives without colours, so try once more before settling for plain
       // text. Plain-text files and multiple selections never have colours.
       const tries = editor.document.languageId === "plaintext" || editor.selections.length > 1 ? 1 : 2;
       for (let i = 0; i < tries; i++) {
-        // the copy acts on whichever input has the keyboard, which may be a chat or search box
-        await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");
+        // the copy acts on whichever input has the keyboard, which may be a chat or search box;
+        // when following a selection, the editor you are selecting in already has it
+        if (!live) await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");
+        borrowed = true;
         await vscode.commands.executeCommand("editor.action.clipboardCopyWithSyntaxHighlightingAction");
-        if (!(await showPanel(context))) {
-          vscode.window.showErrorMessage("Code Screenshots: the preview did not load.");
+        if (!(await showPanel(context, live))) {
+          if (!live) vscode.window.showErrorMessage("Code Screenshots: the preview did not load.");
           return;
         }
+        const pasted = waitFor("pasted", 1000);
         const rendered = waitFor("rendered", 3000);
         panel.webview.postMessage({ type: "render", text, cfg });
+        await pasted;
+        await giveBack(); // as soon as the panel has read the copy, before it draws
         const reply = await rendered;
         if (!reply || !reply.info || reply.info.mode === "html") break;
         firstWhy = firstWhy || reply.info.why;
       }
     } finally {
-      await vscode.env.clipboard.writeText(before);
+      await giveBack();
     }
   } finally {
     busy = false;
@@ -153,9 +171,25 @@ async function snap(context) {
 }
 
 function activate(context) {
+  // While the panel is showing, redraw when you select something else with the keyboard or mouse.
+  let followTimer;
+  const follow = (event) => {
+    const kinds = vscode.TextEditorSelectionChangeKind;
+    if (!panel || !panel.visible || (event.kind !== kinds.Keyboard && event.kind !== kinds.Mouse)) return;
+    const editor = event.textEditor;
+    if (editor !== vscode.window.activeTextEditor || editor.selection.isEmpty) return;
+    if (!vscode.workspace.getConfiguration("codeScreenshots", editor.document.uri).get("followSelection", true)) return;
+    clearTimeout(followTimer);
+    const run = () => {
+      if (busy) followTimer = setTimeout(run, 150);
+      else snap(context, true).catch(() => {});
+    };
+    followTimer = setTimeout(run, 300); // once the selection has settled
+  };
   context.subscriptions.push(
     vscode.commands.registerCommand("codeScreenshots.snap", () => snap(context)),
-    { dispose: () => { if (panel) panel.dispose(); } });
+    vscode.window.onDidChangeTextEditorSelection(follow),
+    { dispose: () => { clearTimeout(followTimer); if (panel) panel.dispose(); } });
   if (context.extensionMode !== vscode.ExtensionMode.Test) return undefined;
   // test/e2e only: the PNG currently shown (base64) with what was drawn, and the save check
   return {
@@ -163,6 +197,7 @@ function activate(context) {
     snapsRun: () => snapsRun,
     busy: () => busy,
     firstWhy: () => firstWhy,
+    borrowedMs: () => borrowedMs,
     capture: async () => {
       if (!panel || !ready) return null;
       const reply = waitFor("captured", 5000);

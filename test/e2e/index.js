@@ -88,6 +88,21 @@ exports.run = async () => {
     shot = await snap("palette Code Screenshots: Snap Selection");
     checks.fromCommandPalette = shot.info.mode === "html" && shot.info.lines === 3;
 
+    // 4b. with the panel showing, a new selection made by hand redraws it; one made by a script doesn't
+    again.selection = new vscode.Selection(1, 0, 1, 0);
+    await sleep(800);
+    checks.ignoresScriptedSelection = (await api.capture()).info.count === count;
+    await ask("shift-down 4");
+    // it may redraw part-way if the presses come slowly; wait for the whole selection
+    shot = await until(async () => {
+      const s = await api.capture();
+      return s && s.info.lines === 4 && !api.busy() ? s : null;
+    }, 8000);
+    checks.followsSelection = !!shot && shot.info.mode === "html";
+    if (shot) count = shot.info.count;
+    res.clipboardHeldMs = api.borrowedMs();
+    checks.clipboardPutBackAfterFollow = !!(await clipboardBack());
+
     // 5. a selection too big for one image is refused with a message, and the next snap still works
     const big = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file("big.js")), vscode.ViewColumn.One);
     big.selection = new vscode.Selection(0, 0, 1000, 0);

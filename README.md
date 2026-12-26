@@ -5,9 +5,13 @@ A small VS Code extension that turns the selected code into an image, with your 
 - **No dependencies and no network.** About 450 lines you can read in one sitting.
 - **Use it:** select code, then run **📸 Code Screenshots: Snap Selection** from the right-click
   menu or the command palette. A panel opens with **Copy image** and **Save…**.
-- **Nothing is saved unless you press Save…**, and no history is kept. Snap again to replace the image.
-- **Clipboard:** it briefly copies the selection to read its colours, then puts your clipboard's
-  text back. An image or file on the clipboard is not restored.
+- **Follows your selection:** while the panel is showing, selecting something else with the
+  keyboard or mouse redraws the image. Turn it off with `codeScreenshots.followSelection`.
+- **Nothing is saved unless you press Save…**, and no history is kept.
+- **Clipboard:** each drawing copies the selection for a moment to read its colours, then puts
+  your clipboard's text back. An image or file on the clipboard is not restored, and a copy or
+  paste of your own in that moment can go wrong. Close the panel, or move it to a background
+  tab, when you are done.
 
 ## Install
 
@@ -21,6 +25,7 @@ if VS Code lives elsewhere.
 
 | Setting | Default | What it does |
 |---|---|---|
+| `codeScreenshots.followSelection` | `true` | Redraw when you select something else while the panel is showing |
 | `codeScreenshots.backgroundColor` | `#abb8c3` | Colour around the code window, or `transparent` |
 | `codeScreenshots.padding` | `48` | Space around the code window, in pixels |
 | `codeScreenshots.showLineNumbers` | `true` | Show line numbers |
@@ -53,8 +58,8 @@ Font, size, line height and ligatures follow your editor settings.
 
 Opens a throwaway VS Code window and drives it with real key presses and clicks over the DevTools
 protocol, because VS Code only copies colours, and the browser only copies an image, on real
-input. It checks a coloured snap, **Copy image**, a plain-text file, the command palette, an
-oversized selection, a double snap and the Save check. Needs macOS and Node 22+ (or it uses VS
+input. It checks a coloured snap, **Copy image**, a plain-text file, the command palette,
+following a selection, an oversized selection, a double snap and the Save check. Needs macOS and Node 22+ (or it uses VS
 Code's own).
 
 It borrows the clipboard for about ten seconds and puts your text back at the end. Don't copy or
